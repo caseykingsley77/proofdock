@@ -558,6 +558,21 @@ mod tests {
     }
 
     #[test]
+    fn rejects_deadline_duration_overflow() {
+        assert!(validate_terms(10, i64::MAX, i64::MIN).is_err());
+    }
+
+    #[test]
+    fn permits_minimum_positive_duration_and_amount() {
+        assert!(validate_terms(1, 1_001, 1_000).is_ok());
+    }
+
+    #[test]
+    fn permits_maximum_amount_at_valid_deadline() {
+        assert!(validate_terms(u64::MAX, 1_600, 1_000).is_ok());
+    }
+
+    #[test]
     fn permits_exactly_one_year() {
         assert!(validate_terms(10, 1_000 + MAX_ESCROW_DURATION_SECONDS, 1_000).is_ok());
     }
