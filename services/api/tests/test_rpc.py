@@ -49,7 +49,7 @@ async def test_rpc_unavailable_account_returns_none():
 async def test_rpc_rejects_malicious_owner(rpc_account):
     def responder(request):
         return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": {
-            "value": {**rpc_account, "owner": "attacker"}
+            "value": {**rpc_account, "owner": b58encode(CLIENT_BYTES)}
         }})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(responder)) as http:
@@ -76,3 +76,38 @@ def test_rpc_rejects_bad_base64(encoded):
 def test_rpc_rejects_non_base64_encoding():
     with pytest.raises(RpcError):
         SolanaRpc.decode_base64_account({"data": [base64.b64encode(b"hi").decode(), "base58"]})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("payload", [
+    {"jsonrpc": "1.0", "id": 1, "result": []},
+    {"id": 1, "result": []},
+    {"jsonrpc": "2.0", "result": []},
+    {"jsonrpc": "2.0", "id": 2, "result": []},
+    {"jsonrpc": "2.0", "id": True, "result": []},
+    {"jsonrpc": "2.0", "id": 1.0, "result": []},
+    {"jsonrpc": "2.0", "id": 1, "result": [], "error": {}},
+    {"jsonrpc": "2.0", "id": 1},
+])
+async def test_rpc_rejects_invalid_response_envelopes(payload):
+    def responder(request):
+        return httpx.Response(200, json=payload)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(responder)) as http:
+        with pytest.raises(RpcError):
+            await SolanaRpc("https://rpc.invalid", http).call("getProgramAccounts", [])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("result", [
+    None, [], {}, {"value": []}, {"value": {}}, {"value": {"owner": None}},
+    {"value": {"owner": "attacker"}},
+])
+async def test_rpc_does_not_treat_malformed_account_as_missing(result):
+    def responder(request):
+        return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": result})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(responder)) as http:
+        rpc = SolanaRpc("https://rpc.invalid", http)
+        with pytest.raises(RpcError):
+            await rpc.get_escrow("ignored", b58encode(ACCOUNT_BYTES))

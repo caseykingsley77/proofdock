@@ -6,6 +6,7 @@ from typing import Any
 
 import httpx
 
+from .base58 import validate_pubkey
 from .codec import CLIENT_MEMCMP_OFFSET, ESCROW_ACCOUNT_SIZE
 
 
@@ -30,7 +31,14 @@ class SolanaRpc:
             result = response.json()
         except (httpx.HTTPError, ValueError) as exc:
             raise RpcError("Solana RPC request failed") from exc
-        if not isinstance(result, dict) or result.get("error"):
+        if (
+            not isinstance(result, dict)
+            or result.get("jsonrpc") != "2.0"
+            or type(result.get("id")) is not int
+            or result["id"] != payload["id"]
+        ):
+            raise RpcError("Solana RPC returned an invalid response envelope")
+        if "error" in result:
             raise RpcError("Solana RPC returned an error")
         if "result" not in result:
             raise RpcError("Solana RPC response is missing result")
@@ -82,11 +90,17 @@ class SolanaRpc:
 
     async def get_escrow(self, program_id: str, address: str) -> bytes | None:
         response = await self.call("getAccountInfo", [address, {"encoding": "base64"}])
-        if not isinstance(response, dict):
+        if not isinstance(response, dict) or "value" not in response:
             raise RpcError("malformed getAccountInfo result")
-        account = response.get("value")
+        account = response["value"]
         if account is None:
             return None
-        if not isinstance(account, dict) or account.get("owner") != program_id:
+        if not isinstance(account, dict) or not isinstance(account.get("owner"), str):
+            raise RpcError("malformed getAccountInfo account")
+        try:
+            validate_pubkey(account["owner"])
+        except ValueError as exc:
+            raise RpcError("malformed getAccountInfo account owner") from exc
+        if account["owner"] != program_id:
             return None
         return self.decode_base64_account(account)

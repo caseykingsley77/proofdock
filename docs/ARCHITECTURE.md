@@ -4,7 +4,7 @@
 
 1. **Wallet/client**: selects contractor, milestone ID, terms hash, funding amount, and deadline; signs instructions.
 2. **Anchor program**: validates signer ownership and PDA seeds; holds lamports; releases or refunds them atomically.
-3. **Python API**: reads accounts from a configured RPC endpoint, validates owner/discriminator/layout, and returns JSON. It never signs transactions or controls funds.
+3. **Python API**: reads accounts from a configured RPC endpoint, validates owner/discriminator/layout, and returns JSON. It never signs transactions or controls funds. It treats malformed JSON-RPC responses, invalid or duplicate listed addresses, and records for a different client as upstream failures (HTTP 502), rather than presenting misleading escrow data. An explicitly absent account or an account owned by a different valid program still returns HTTP 404.
 4. **Solana RPC**: authoritative current account data; not necessarily complete event history.
 
 ## PDA and account layout
