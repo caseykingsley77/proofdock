@@ -59,7 +59,18 @@ async def list_escrows(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     try:
         raw_accounts = await rpc.list_client_escrows(program_id(), client)
-        return [decode_escrow(data, address).as_dict() for address, data in raw_accounts]
+        records = []
+        seen_addresses: set[str] = set()
+        for address, data in raw_accounts:
+            validate_pubkey(address)
+            record = decode_escrow(data, address)
+            if record.client != client:
+                raise RpcError("escrow client does not match the requested wallet")
+            if address in seen_addresses:
+                raise RpcError("duplicate escrow address in upstream response")
+            seen_addresses.add(address)
+            records.append(record.as_dict())
+        return records
     except (RpcError, ValueError) as exc:
         raise HTTPException(status_code=502, detail="upstream Solana data unavailable") from exc
 
