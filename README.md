@@ -53,7 +53,7 @@ The CLI uses sorted-key, compact UTF-8 JSON and prints the 32-byte SHA-256 diges
 | `GET /v1/escrows?client=<BASE58>` | All currently funded milestones for a client |
 | `GET /v1/escrows/{account_address}` | Retrieve one currently funded escrow |
 
-The backend never holds signing keys. Released/refunded accounts are closed and therefore no longer appear in account queries. A historical event indexer is a future feature.
+The backend never holds signing keys. Read-only RPC queries retry transient network failures and HTTP 429/502/503/504 (up to three attempts within a 12-second total deadline). Long or unsupported `Retry-After` values fail fast. Invalid RPC envelopes, malformed account data, and mismatched client records fail closed instead of being reported as successful or missing. Released/refunded accounts are closed and therefore no longer appear in account queries. A historical event indexer is a future feature.
 
 ## Running the Python tests and API
 

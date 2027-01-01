@@ -75,3 +75,16 @@ def test_get_escrow_account(test_client, account_data):
         assert response.json()["status"] == "funded"
     finally:
         app.dependency_overrides.clear()
+
+
+def test_list_rejects_another_clients_escrow(test_client, account_data):
+    app.dependency_overrides[rpc_dependency] = lambda: FakeRpc(rows=[
+        (b58encode(ACCOUNT_BYTES), account_data)
+    ])
+    try:
+        response = test_client.get(
+            "/v1/escrows", params={"client": b58encode(bytes([99]) * 32)}
+        )
+        assert response.status_code == 502
+    finally:
+        app.dependency_overrides.clear()
