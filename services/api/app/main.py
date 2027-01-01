@@ -59,7 +59,10 @@ async def list_escrows(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     try:
         raw_accounts = await rpc.list_client_escrows(program_id(), client)
-        return [decode_escrow(data, address).as_dict() for address, data in raw_accounts]
+        records = [decode_escrow(data, address) for address, data in raw_accounts]
+        if any(record.client != client for record in records):
+            raise RpcError("upstream account does not match requested client")
+        return [record.as_dict() for record in records]
     except (RpcError, ValueError) as exc:
         raise HTTPException(status_code=502, detail="upstream Solana data unavailable") from exc
 
